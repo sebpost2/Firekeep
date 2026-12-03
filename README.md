@@ -270,12 +270,42 @@ Firekeep\
   _shared\
     gui\                        <- the app's screens (XAML)
     scripts\                    <- shared logic behind the screens
-    tools\playit\playit.exe    <- playit.gg tunnel (shared)
-    tools\mrpack.exe           <- Modrinth modpack installer
+    tools\playit\playit.exe    <- playit.gg tunnel (in the release zip, not in git)
+    tools\mrpack.exe           <- Modrinth modpack installer (same)
   Minecraft\
     tools\java\                <- portable Java versions (download themselves)
-    scripts\                   <- install-java.ps1
+    scripts\                   <- installers for Java and the optional AI sidecars
     servers\
       _template\               <- base template for new servers
       YourModpack\              <- each server you create shows up here
+  tests\                        <- Pester tests
+  docs\                         <- release checklist, design specs and plans
 ```
+
+---
+
+## For developers
+
+Plain Windows PowerShell and WPF (XAML loaded at runtime), no build step.
+`Start-Gui.ps1` wires the window to helper scripts in `_shared\scripts\`,
+which take paths as parameters so Pester can test them against temp folders.
+The app tracks a running server through its RCON port and stops it by
+sending `stop` over RCON.
+
+Running from source: clone and run `Start.bat`. `playit.exe` and
+`mrpack.exe` are not in git; copy them from a release zip to the paths
+shown above. Server folders (except `_template`) and Java runtimes are
+git-ignored, so worlds and secrets stay out of commits. The release zip is
+built from the allow-list in `_shared\scripts\package-release.ps1`.
+
+Tests (Windows only):
+
+```bat
+powershell.exe -NoProfile -Command "Invoke-Pester tests/"
+```
+
+They use the Pester 3 `Should Be` syntax that ships with Windows PowerShell
+5.1. If Pester 5 is installed, run `Import-Module Pester -MaximumVersion 4.99`
+first. `gui-load` and `fresh-install` open the real window, so they need a
+desktop session. The Python AI servers have no tests. Release steps are in
+[docs/RELEASE.md](docs/RELEASE.md).

@@ -52,6 +52,22 @@ Describe "Backup-World" {
         Remove-Item -Recurse -Force $dir
     }
 
+    # '[' and ']' are legal in folder names but wildcards to -Path and -like:
+    # such a world used to be silently skipped. Built with .NET calls because
+    # New-Item/Set-Content -Path would trip over the same characters.
+    It "backs up a world whose name contains square brackets, once a day" {
+        $dir = Join-Path $env:TEMP ("backup-world-" + [Guid]::NewGuid().ToString("N"))
+        [System.IO.Directory]::CreateDirectory((Join-Path $dir "world [1]")) | Out-Null
+        [System.IO.File]::WriteAllText((Join-Path $dir "world [1]\level.dat"), "level")
+        Set-Content -Path (Join-Path $dir "server.properties") -Value "level-name=world [1]"
+        $zip = Backup-World -InstancePath $dir -Now $day1
+        $zip | Should Be (Join-Path $dir "backups\world [1]-2026-09-28_1000.zip")
+        [System.IO.File]::Exists($zip) | Should Be $true
+        Backup-World -InstancePath $dir -Now $day1.AddHours(5) | Should Be $null
+        @(Get-ChildItem (Join-Path $dir "backups")).Count | Should Be 1
+        [System.IO.Directory]::Delete($dir, $true)
+    }
+
     It "does nothing before the world exists (first start)" {
         $dir = Join-Path $env:TEMP ("backup-world-" + [Guid]::NewGuid().ToString("N"))
         New-Item -ItemType Directory -Path $dir | Out-Null

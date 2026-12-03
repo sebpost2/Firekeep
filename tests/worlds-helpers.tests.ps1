@@ -70,6 +70,15 @@ Describe "Get-Worlds" {
     Set-Content -Path (Join-Path $instancePath "world_nether\level.dat") -Value "x"
     New-Item -ItemType Directory -Force -Path (Join-Path $instancePath "mods") | Out-Null  # no level.dat: not a world
     New-Item -ItemType Directory -Force -Path (Join-Path $instancePath "_trash\old-world") | Out-Null
+    # '[' and ']' are legal in folder names but wildcards to Test-Path -Path.
+    # Built with .NET calls because New-Item/Set-Content -Path would trip over them too.
+    [System.IO.Directory]::CreateDirectory((Join-Path $instancePath "world [1]")) | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $instancePath "world [1]\level.dat"), "x")
+
+    It "lists a world whose folder name contains square brackets" {
+        $worlds = @(Get-Worlds -InstancePath $instancePath -ActiveName "world")
+        @($worlds | Where-Object { $_.Name -eq "world [1]" }).Count | Should Be 1
+    }
 
     It "finds folders with level.dat and marks the active one" {
         $worlds = @(Get-Worlds -InstancePath $instancePath -ActiveName "world")

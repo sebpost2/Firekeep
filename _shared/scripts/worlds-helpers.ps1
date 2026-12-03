@@ -7,7 +7,7 @@ $Script:TrashDir = "_trash"
 # True if the file is open exclusively by another process (server alive).
 function Test-FileLocked {
     param([Parameter(Mandatory = $true)][string]$Path)
-    if (-not (Test-Path $Path)) { return $false }
+    if (-not (Test-Path -LiteralPath $Path)) { return $false }
     try {
         $fs = [System.IO.File]::Open($Path, 'Open', 'ReadWrite', 'None')
         $fs.Close(); $fs.Dispose()
@@ -73,7 +73,8 @@ function Get-Worlds {
     Get-ChildItem -Path $InstancePath -Directory -Force -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -ne $Script:TrashDir } |
         ForEach-Object {
-            if (Test-Path (Join-Path $_.FullName "level.dat")) {
+            # -LiteralPath: '[' and ']' are legal in folder names, wildcards to -Path.
+            if (Test-Path -LiteralPath (Join-Path $_.FullName "level.dat")) {
                 $result += [PSCustomObject]@{
                     Name     = $_.Name
                     Path     = $_.FullName
@@ -90,7 +91,7 @@ function Get-Worlds {
             Name     = $ActiveName
             Path     = $p
             IsActive = $true
-            Exists   = (Test-Path $p)
+            Exists   = (Test-Path -LiteralPath $p)
         }
     }
     return @($result | Sort-Object -Property @{Expression = "IsActive"; Descending = $true}, "Name")

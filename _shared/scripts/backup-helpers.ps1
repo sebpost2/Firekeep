@@ -20,12 +20,16 @@ function Backup-World {
     if (-not $levelName) { $levelName = "world" }
 
     $world = Join-Path $InstancePath $levelName
-    if (-not (Test-Path (Join-Path $world "level.dat"))) { return $null }
+    # -LiteralPath: '[' and ']' are legal in a world's folder name, but -Path
+    # would read them as wildcards and never find the world.
+    if (-not (Test-Path -LiteralPath (Join-Path $world "level.dat"))) { return $null }
 
     $backupDir = Join-Path $InstancePath "backups"
     $pattern = '^' + [regex]::Escape($levelName) + '-\d{4}-\d{2}-\d{2}_\d{4}\.zip$'
     $existing = @(Get-ChildItem -Path $backupDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match $pattern })
-    if ($existing | Where-Object { $_.Name -like "$levelName-$($Now.ToString('yyyy-MM-dd'))_*" }) { return $null }
+    # Plain prefix comparison, not -like: the world name is not a wildcard pattern.
+    $todayPrefix = "$levelName-$($Now.ToString('yyyy-MM-dd'))_"
+    if ($existing | Where-Object { $_.Name.StartsWith($todayPrefix, [System.StringComparison]::OrdinalIgnoreCase) }) { return $null }
 
     New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
     $zip = Join-Path $backupDir "$levelName-$($Now.ToString('yyyy-MM-dd_HHmm')).zip"
@@ -34,7 +38,7 @@ function Backup-World {
         # Fastest: a big modded world is mostly already-compressed region files.
         [System.IO.Compression.ZipFile]::CreateFromDirectory($world, $zip, [System.IO.Compression.CompressionLevel]::Fastest, $true)
     } catch {
-        Remove-Item -Path $zip -Force -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
         throw
     }
 
